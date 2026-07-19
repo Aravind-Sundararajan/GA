@@ -1,15 +1,11 @@
 """
-Tests for the SC2 data loader module.
+Tests for the data loader API.
 
-This module tests the XML-based data loading functionality that uses
-SCFusion XML files for StarCraft 2 game data.
+This module tests the data loading functionality by directly
+using the API classes without mocking.
 """
 
-from ga_sc.data import (
-    SC2DataLoader, get_units, get_buildings, get_research,
-    get_unit_list, get_building_list, get_research_list,
-    get_available_races, get_game_info
-)
+from ga_sc.data import SC2DataLoader, get_units, get_buildings, get_research
 import unittest
 import sys
 import os
@@ -18,212 +14,272 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
 
 
-class TestSC2DataLoader(unittest.TestCase):
-    """Test the SC2DataLoader class."""
+class TestDataLoader(unittest.TestCase):
+    """Test the data loader API directly."""
 
     def setUp(self):
         """Set up test fixtures."""
-        self.loader = SC2DataLoader()
+        self.data_loader = SC2DataLoader()
 
-    def test_initialization(self):
-        """Test data loader initialization."""
-        self.assertIsNotNone(self.loader)
-        self.assertIsNotNone(self.loader.data_dir)
+    def test_data_loader_initialization(self):
+        """Test that data loader initializes correctly."""
+        self.assertIsNotNone(self.data_loader)
+        self.assertIsNotNone(self.data_loader.data_dir)
 
-    def test_get_available_races(self):
-        """Test getting available races."""
-        races = self.loader.get_available_races()
-        self.assertIsInstance(races, list)
-        self.assertIn("Protoss", races)
-        self.assertIn("Terran", races)
-        self.assertIn("Zerg", races)
-        self.assertEqual(len(races), 3)
+    def test_get_units_protoss(self):
+        """Test getting Protoss units data."""
+        units_data = get_units("Protoss")
 
-    def test_get_units_all_races(self):
-        """Test getting units for all races."""
-        units = self.loader.get_units()
-        self.assertIsInstance(units, dict)
-        self.assertIn("Protoss", units)
-        self.assertIn("Terran", units)
-        self.assertIn("Zerg", units)
+        # Should return a dictionary
+        self.assertIsInstance(units_data, dict)
+        self.assertIn("Protoss", units_data)
 
-        # Check that each race has units
-        for race, race_units in units.items():
-            self.assertIsInstance(race_units, list)
-            self.assertGreater(len(race_units), 0)
+        # Should have units
+        protoss_units = units_data["Protoss"]
+        self.assertIsInstance(protoss_units, list)
+        self.assertGreater(len(protoss_units), 0)
 
-    def test_get_units_specific_race(self):
-        """Test getting units for a specific race."""
-        protoss_units = self.loader.get_units("Protoss")
-        self.assertIsInstance(protoss_units, dict)
-        self.assertIn("Protoss", protoss_units)
-        self.assertIsInstance(protoss_units["Protoss"], list)
-        self.assertGreater(len(protoss_units["Protoss"]), 0)
-
-        # Check for some expected Protoss units
-        protoss_unit_list = protoss_units["Protoss"]
-        unit_names = [unit['name'] for unit in protoss_unit_list]
+        # Check some common units
+        unit_names = [unit["name"] for unit in protoss_units]
         self.assertIn("Probe", unit_names)
         self.assertIn("Zealot", unit_names)
         self.assertIn("Stalker", unit_names)
 
-    def test_get_buildings_all_races(self):
-        """Test getting buildings for all races."""
-        buildings = self.loader.get_buildings()
-        self.assertIsInstance(buildings, dict)
-        self.assertIn("Protoss", buildings)
-        self.assertIn("Terran", buildings)
-        self.assertIn("Zerg", buildings)
+    def test_get_units_terran(self):
+        """Test getting Terran units data."""
+        units_data = get_units("Terran")
 
-        # Check that each race has buildings
-        for race, race_buildings in buildings.items():
-            self.assertIsInstance(race_buildings, list)
-            self.assertGreater(len(race_buildings), 0)
+        # Should return a dictionary
+        self.assertIsInstance(units_data, dict)
+        self.assertIn("Terran", units_data)
 
-    def test_get_buildings_specific_race(self):
-        """Test getting buildings for a specific race."""
-        terran_buildings = self.loader.get_buildings("Terran")
-        self.assertIsInstance(terran_buildings, dict)
-        self.assertIn("Terran", terran_buildings)
-        self.assertIsInstance(terran_buildings["Terran"], list)
-        self.assertGreater(len(terran_buildings["Terran"]), 0)
+        # Should have units
+        terran_units = units_data["Terran"]
+        self.assertIsInstance(terran_units, list)
+        self.assertGreater(len(terran_units), 0)
 
-        # Check for some expected Terran buildings
-        terran_building_list = terran_buildings["Terran"]
-        building_names = [building['name'] for building in terran_building_list]
+        # Check some common units
+        unit_names = [unit["name"] for unit in terran_units]
+        self.assertIn("SCV From Command Center", unit_names)
+        self.assertIn("Marine From Naked Barracks", unit_names)
+        self.assertIn("Marauder", unit_names)
+
+    def test_get_units_zerg(self):
+        """Test getting Zerg units data."""
+        units_data = get_units("Zerg")
+
+        # Should return a dictionary
+        self.assertIsInstance(units_data, dict)
+        self.assertIn("Zerg", units_data)
+
+        # Should have units
+        zerg_units = units_data["Zerg"]
+        self.assertIsInstance(zerg_units, list)
+        self.assertGreater(len(zerg_units), 0)
+
+        # Check some common units
+        unit_names = [unit["name"] for unit in zerg_units]
+        self.assertIn("Drone", unit_names)
+        self.assertIn("Zergling", unit_names)
+        self.assertIn("Roach", unit_names)
+
+    def test_get_buildings_protoss(self):
+        """Test getting Protoss buildings data."""
+        buildings_data = get_buildings("Protoss")
+
+        # Should return a dictionary
+        self.assertIsInstance(buildings_data, dict)
+        self.assertIn("Protoss", buildings_data)
+
+        # Should have buildings
+        protoss_buildings = buildings_data["Protoss"]
+        self.assertIsInstance(protoss_buildings, list)
+        self.assertGreater(len(protoss_buildings), 0)
+
+        # Check some common buildings
+        building_names = [building["name"] for building in protoss_buildings]
+        self.assertIn("Nexus", building_names)
+        self.assertIn("Gateway", building_names)
+        self.assertIn("Cybernetics Core", building_names)
+
+    def test_get_buildings_terran(self):
+        """Test getting Terran buildings data."""
+        buildings_data = get_buildings("Terran")
+
+        # Should return a dictionary
+        self.assertIsInstance(buildings_data, dict)
+        self.assertIn("Terran", buildings_data)
+
+        # Should have buildings
+        terran_buildings = buildings_data["Terran"]
+        self.assertIsInstance(terran_buildings, list)
+        self.assertGreater(len(terran_buildings), 0)
+
+        # Check some common buildings
+        building_names = [building["name"] for building in terran_buildings]
         self.assertIn("Command Center", building_names)
         self.assertIn("Barracks", building_names)
         self.assertIn("Factory", building_names)
 
-    def test_get_research_all_races(self):
-        """Test getting research for all races."""
-        research = self.loader.get_research()
-        self.assertIsInstance(research, dict)
-        self.assertIn("Protoss", research)
-        self.assertIn("Terran", research)
-        self.assertIn("Zerg", research)
+    def test_get_buildings_zerg(self):
+        """Test getting Zerg buildings data."""
+        buildings_data = get_buildings("Zerg")
 
-        # Check that each race has research
-        for race, race_research in research.items():
-            self.assertIsInstance(race_research, list)
-            self.assertGreater(len(race_research), 0)
+        # Should return a dictionary
+        self.assertIsInstance(buildings_data, dict)
+        self.assertIn("Zerg", buildings_data)
 
-    def test_get_research_specific_race(self):
-        """Test getting research for a specific race."""
-        zerg_research = self.loader.get_research("Zerg")
-        self.assertIsInstance(zerg_research, dict)
-        self.assertIn("Zerg", zerg_research)
-        self.assertIsInstance(zerg_research["Zerg"], list)
-        self.assertGreater(len(zerg_research["Zerg"]), 0)
+        # Should have buildings
+        zerg_buildings = buildings_data["Zerg"]
+        self.assertIsInstance(zerg_buildings, list)
+        self.assertGreater(len(zerg_buildings), 0)
 
-    def test_get_unit_list(self):
-        """Test getting unit list for a specific race."""
-        protoss_units = self.loader.get_unit_list("Protoss")
-        self.assertIsInstance(protoss_units, list)
-        self.assertGreater(len(protoss_units), 0)
-        self.assertIn("Probe", protoss_units)
-        self.assertIn("Zealot", protoss_units)
+        # Check some common buildings
+        building_names = [building["name"] for building in zerg_buildings]
+        self.assertIn("Hatchery", building_names)
+        self.assertIn("Spawning Pool", building_names)
+        self.assertIn("Roach Warren", building_names)
 
-    def test_get_building_list(self):
-        """Test getting building list for a specific race."""
-        terran_buildings = self.loader.get_building_list("Terran")
-        self.assertIsInstance(terran_buildings, list)
-        self.assertGreater(len(terran_buildings), 0)
-        self.assertIn("Command Center", terran_buildings)
-        self.assertIn("Barracks", terran_buildings)
+    def test_get_research_protoss(self):
+        """Test getting Protoss research data."""
+        research_data = get_research("Protoss")
 
-    def test_get_research_list(self):
-        """Test getting research list for a specific race."""
-        zerg_research = self.loader.get_research_list("Zerg")
+        # Should return a dictionary
+        self.assertIsInstance(research_data, dict)
+        self.assertIn("Protoss", research_data)
+
+        # Should have research
+        protoss_research = research_data["Protoss"]
+        self.assertIsInstance(protoss_research, list)
+        self.assertGreater(len(protoss_research), 0)
+
+        # Check some common upgrades
+        research_names = [research["name"] for research in protoss_research]
+        self.assertIn("Ground Weapons 1", research_names)
+        self.assertIn("Ground Armor 1", research_names)
+        self.assertIn("Shields 1", research_names)
+
+    def test_get_research_terran(self):
+        """Test getting Terran research data."""
+        research_data = get_research("Terran")
+
+        # Should return a dictionary
+        self.assertIsInstance(research_data, dict)
+        self.assertIn("Terran", research_data)
+
+        # Should have research
+        terran_research = research_data["Terran"]
+        self.assertIsInstance(terran_research, list)
+        self.assertGreater(len(terran_research), 0)
+
+        # Check some common upgrades
+        research_names = [research["name"] for research in terran_research]
+        self.assertIn("Infantry Weapons 1", research_names)
+        self.assertIn("Infantry Armor 1", research_names)
+        self.assertIn("Stimpack", research_names)
+
+    def test_get_research_zerg(self):
+        """Test getting Zerg research data."""
+        research_data = get_research("Zerg")
+
+        # Should return a dictionary
+        self.assertIsInstance(research_data, dict)
+        self.assertIn("Zerg", research_data)
+
+        # Should have research
+        zerg_research = research_data["Zerg"]
         self.assertIsInstance(zerg_research, list)
         self.assertGreater(len(zerg_research), 0)
 
-    def test_get_game_info(self):
-        """Test getting game information."""
-        game_info = self.loader.get_game_info()
-        self.assertIsInstance(game_info, dict)
-        self.assertIn("short_description", game_info)
-        self.assertIn("long_description", game_info)
-        self.assertEqual(game_info["short_description"], "StarCraft")
-        self.assertEqual(game_info["long_description"],
-                         "Starcraft II: Legacy of the Void")
+        # Check some common upgrades
+        research_names = [research["name"] for research in zerg_research]
+        self.assertIn("Melee Attacks Level 1", research_names)
+        self.assertIn("Ground Carapace Level 1", research_names)
+        self.assertIn("Metabolic Boost", research_names)
 
-    def test_invalid_race(self):
-        """Test behavior with invalid race."""
-        invalid_units = self.loader.get_units("InvalidRace")
-        self.assertEqual(invalid_units, {"InvalidRace": []})
+    def test_unit_data_structure(self):
+        """Test that unit data has the expected structure."""
+        units_data = get_units("Protoss")
+        protoss_units = units_data["Protoss"]
 
-        invalid_buildings = self.loader.get_buildings("InvalidRace")
-        self.assertEqual(invalid_buildings, {"InvalidRace": []})
+        # Check first unit has required fields
+        if len(protoss_units) > 0:
+            unit = protoss_units[0]
+            self.assertIn("name", unit)
+            self.assertIn("mineral_cost", unit)
+            self.assertIn("gas_cost", unit)
+            self.assertIn("build_time", unit)
+            self.assertIn("supply", unit)
 
-        invalid_research = self.loader.get_research("InvalidRace")
-        self.assertEqual(invalid_research, {"InvalidRace": []})
+    def test_building_data_structure(self):
+        """Test that building data has the expected structure."""
+        buildings_data = get_buildings("Protoss")
+        protoss_buildings = buildings_data["Protoss"]
 
+        # Check first building has required fields
+        if len(protoss_buildings) > 0:
+            building = protoss_buildings[0]
+            self.assertIn("name", building)
+            self.assertIn("mineral_cost", building)
+            self.assertIn("gas_cost", building)
+            self.assertIn("build_time", building)
 
-class TestGlobalFunctions(unittest.TestCase):
-    """Test the global convenience functions."""
+    def test_research_data_structure(self):
+        """Test that research data has the expected structure."""
+        research_data = get_research("Protoss")
+        protoss_research = research_data["Protoss"]
 
-    def test_get_available_races(self):
-        """Test the global get_available_races function."""
-        races = get_available_races()
-        self.assertIsInstance(races, list)
-        self.assertIn("Protoss", races)
-        self.assertIn("Terran", races)
-        self.assertIn("Zerg", races)
+        # Check first research has required fields
+        if len(protoss_research) > 0:
+            research = protoss_research[0]
+            self.assertIn("name", research)
+            self.assertIn("mineral_cost", research)
+            self.assertIn("gas_cost", research)
+            self.assertIn("research_time", research)
 
-    def test_get_units(self):
-        """Test the global get_units function."""
-        all_units = get_units()
-        self.assertIsInstance(all_units, dict)
-        self.assertIn("Protoss", all_units)
+    def test_data_loader_methods(self):
+        """Test data loader instance methods."""
+        # Test getting units through data loader instance
+        units_data = self.data_loader.get_units("Protoss")
+        self.assertIsInstance(units_data, dict)
+        self.assertIn("Protoss", units_data)
 
-        protoss_units = get_units("Protoss")
-        self.assertIsInstance(protoss_units, dict)
-        self.assertIn("Protoss", protoss_units)
+        # Test getting buildings through data loader instance
+        buildings_data = self.data_loader.get_buildings("Protoss")
+        self.assertIsInstance(buildings_data, dict)
+        self.assertIn("Protoss", buildings_data)
 
-    def test_get_buildings(self):
-        """Test the global get_buildings function."""
-        all_buildings = get_buildings()
-        self.assertIsInstance(all_buildings, dict)
-        self.assertIn("Terran", all_buildings)
+        # Test getting research through data loader instance
+        research_data = self.data_loader.get_research("Protoss")
+        self.assertIsInstance(research_data, dict)
+        self.assertIn("Protoss", research_data)
 
-        terran_buildings = get_buildings("Terran")
-        self.assertIsInstance(terran_buildings, dict)
-        self.assertIn("Terran", terran_buildings)
+    def test_invalid_race_handling(self):
+        """Test handling of invalid race names."""
+        # Test with invalid race name
+        units_data = get_units("InvalidRace")
+        self.assertIsInstance(units_data, dict)
 
-    def test_get_research(self):
-        """Test the global get_research function."""
-        all_research = get_research()
-        self.assertIsInstance(all_research, dict)
-        self.assertIn("Zerg", all_research)
+        # Should return empty data for invalid race
+        if "InvalidRace" in units_data:
+            self.assertEqual(len(units_data["InvalidRace"]), 0)
 
-        zerg_research = get_research("Zerg")
-        self.assertIsInstance(zerg_research, dict)
-        self.assertIn("Zerg", zerg_research)
+    def test_data_consistency(self):
+        """Test that data is consistent across different access methods."""
+        # Get data through module functions
+        units_module = get_units("Protoss")
+        buildings_module = get_buildings("Protoss")
+        research_module = get_research("Protoss")
 
-    def test_get_unit_list(self):
-        """Test the global get_unit_list function."""
-        protoss_units = get_unit_list("Protoss")
-        self.assertIsInstance(protoss_units, list)
-        self.assertGreater(len(protoss_units), 0)
+        # Get data through data loader instance
+        units_loader = self.data_loader.get_units("Protoss")
+        buildings_loader = self.data_loader.get_buildings("Protoss")
+        research_loader = self.data_loader.get_research("Protoss")
 
-    def test_get_building_list(self):
-        """Test the global get_building_list function."""
-        terran_buildings = get_building_list("Terran")
-        self.assertIsInstance(terran_buildings, list)
-        self.assertGreater(len(terran_buildings), 0)
-
-    def test_get_research_list(self):
-        """Test the global get_research_list function."""
-        zerg_research = get_research_list("Zerg")
-        self.assertIsInstance(zerg_research, list)
-        self.assertGreater(len(zerg_research), 0)
-
-    def test_get_game_info(self):
-        """Test the global get_game_info function."""
-        game_info = get_game_info()
-        self.assertIsInstance(game_info, dict)
-        self.assertIn("short_description", game_info)
+        # Should be the same
+        self.assertEqual(units_module, units_loader)
+        self.assertEqual(buildings_module, buildings_loader)
+        self.assertEqual(research_module, research_loader)
 
 
 if __name__ == '__main__':

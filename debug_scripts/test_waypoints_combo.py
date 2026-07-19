@@ -4,7 +4,7 @@ Test script for waypoints table combo box functionality.
 """
 
 from ga_sc.child_window import VERSION_RACE_UNITS, VERSION_RACE_BUILDINGS, RACE_UNITS, RACE_BUILDINGS
-from ga_sc.SC2.version import SC2Version
+from ga_sc.sc2.version import SC2Version
 import sys
 import os
 from PySide6.QtWidgets import QApplication

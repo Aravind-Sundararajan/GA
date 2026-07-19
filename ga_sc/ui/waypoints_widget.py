@@ -13,7 +13,7 @@ from PySide6.QtCore import Qt
 
 from ga_sc.ui.base_widget import BaseWidget
 from ga_sc.ui.delegates import UnitBuildingDelegate, MultiUnitBuildingDelegate
-from ga_sc.SC2.waypoint import SC2Waypoint
+from ga_sc.sc2.waypoint import SC2Waypoint
 
 
 class WaypointsWidget(BaseWidget):

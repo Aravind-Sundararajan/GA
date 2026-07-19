@@ -16,11 +16,11 @@ from ga_sc.ui.target_widget import TargetWidget
 from ga_sc.ui.visualization_widget import BuildOrderVisualizationWidget
 from ga_sc.ui.waypoints_widget import WaypointsWidget
 
-from ga_sc.SC2.version import SC2Version
-from ga_sc.SC2.race_types import RaceType
-from ga_sc.SC2.race_info import RACE_INFO_MAP
+from ga_sc.sc2.version import SC2Version
+from ga_sc.sc2.race_types import RaceType
+from ga_sc.sc2.race_info import RACE_INFO_MAP
 from ga_sc.GA import GAEngine
-from ga_sc.SC2.engine import SC2Engine
+from ga_sc.sc2.engine import SC2Engine
 
 
 class OptimizationThread(QThread):

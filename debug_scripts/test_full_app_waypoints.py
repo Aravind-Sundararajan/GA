@@ -16,7 +16,7 @@ try:
     # Check if QApplication already exists
     existing_app = QApplication.instance()
     if existing_app:
-        print("⚠️ QApplication already exists, using existing instance")
+        print("[WARNING] QApplication already exists, using existing instance")
         # Create a simple test without creating a new SpearOfAdunApp
         print("✓ Using existing QApplication instance")
 

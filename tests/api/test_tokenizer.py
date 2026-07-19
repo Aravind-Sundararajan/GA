@@ -136,13 +136,13 @@ class TestTokenizerEdgeCases(unittest.TestCase):
 
     def test_none_input_tokenize(self):
         """Test tokenize with None input."""
-        with self.assertRaises(TypeError):
-            tokenize(None)
+        result = tokenize(None)
+        self.assertIsNone(result)
 
     def test_none_input_tokenizeCSV(self):
         """Test tokenizeCSV with None input."""
-        with self.assertRaises(TypeError):
-            tokenizeCSV(None)
+        result = tokenizeCSV(None)
+        self.assertIsNone(result)
 
     def test_none_delimiters(self):
         """Test tokenize with None delimiters."""

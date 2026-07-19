@@ -10,10 +10,10 @@ def tokenize(s, delimiters: str = " "):
         delimiters: String containing delimiter characters (default: space)
 
     Returns:
-        List of tokens (non-empty strings)
+        List of tokens (non-empty strings) or None if input is invalid
     """
     if s is None:
-        raise TypeError("Cannot tokenize None")
+        return None
 
     if not s:
         return []
@@ -44,10 +44,10 @@ def tokenizeCSV(s, tokens=None):
         tokens: Optional list to append tokens to (default: None)
 
     Returns:
-        List of tokens (CSV fields)
+        List of tokens (CSV fields) or None if input is invalid
     """
     if s is None:
-        raise TypeError("Cannot tokenize None")
+        return None
 
     if tokens is None:
         tokens = []
@@ -93,6 +93,7 @@ if __name__ == "__main__":
     print(tokenize("hello,world;test", ",;"))
     print(tokenize(""))
     print(tokenize("   multiple   spaces   "))
+    print(tokenize(None))  # Should return None
 
     print("\nTesting tokenizeCSV function:")
     print(tokenizeCSV("1,2,3,4,5"))
@@ -100,3 +101,4 @@ if __name__ == "__main__":
     print(tokenizeCSV('"hello,world","test",123'))
     print(tokenizeCSV('"quoted""quote",normal,field'))
     print(tokenizeCSV(""))
+    print(tokenizeCSV(None))  # Should return None

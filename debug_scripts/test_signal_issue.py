@@ -66,8 +66,8 @@ def test_waypoint_widget_signal_safety():
 
     try:
         print("DEBUG: Importing modules...")
-        from ga_sc.SC2.version import SC2Version
-        from ga_sc.widgets.waypoints_widget import WaypointsWidget
+        from ga_sc.sc2.version import SC2Version
+        from ga_sc.ui.waypoints_widget import WaypointsWidget
         print("✓ Imports successful")
 
         print("DEBUG: Creating QApplication...")

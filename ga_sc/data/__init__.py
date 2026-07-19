@@ -30,18 +30,20 @@ class SC2DataLoader:
         self._buildings_cache: Optional[Dict] = None
         self._research_cache: Optional[Dict] = None
 
-    def _load_xml_file(self, filename: str = 'StarCraft.xml') -> ET.Element:
+    def _load_xml_file(self, filename: str = 'StarCraft.xml') -> Optional[ET.Element]:
         """Load an XML file from the data directory."""
         file_path = self.data_dir / filename
         try:
             tree = ET.parse(file_path)
             return tree.getroot()
         except FileNotFoundError:
-            raise FileNotFoundError(f"Data file not found: {file_path}")
+            print(f"Warning: Data file not found: {file_path}")
+            return None
         except ET.ParseError as e:
-            raise ValueError(f"Invalid XML in {file_path}: {e}")
+            print(f"Warning: Invalid XML in {file_path}: {e}")
+            return None
 
-    def _get_xml_data(self) -> ET.Element:
+    def _get_xml_data(self) -> Optional[ET.Element]:
         """Get the XML data, loading it if necessary."""
         if self._xml_data is None:
             self._xml_data = self._load_xml_file()
@@ -115,6 +117,7 @@ class SC2DataLoader:
             supply = 0
             build_time = 0.0
             requirements = []
+            game_start_count = 0
             for child in command:
                 if child.tag == 'Name':
                     name = child.text.replace(
@@ -133,6 +136,8 @@ class SC2DataLoader:
                     build_time = float(child.attrib.get('time', 0.0))
                 elif child.tag == 'BuildingRequirement':
                     requirements.append(child.text)
+                elif child.tag == 'GameStartCount':
+                    game_start_count = int(child.text)
             if name:
                 # Get default supply cost if not specified in XML
                 if supply == 0:
@@ -143,7 +148,8 @@ class SC2DataLoader:
                     'gas_cost': gas_cost,
                     'supply': supply,
                     'build_time': build_time,
-                    'requirements': requirements
+                    'requirements': requirements,
+                    'game_start_count': game_start_count
                 })
         return units
 
@@ -156,6 +162,7 @@ class SC2DataLoader:
             gas_cost = 0
             build_time = 0.0
             requirements = []
+            game_start_count = 0
             for child in command:
                 if child.tag == 'Name':
                     name = child.text.replace(
@@ -174,13 +181,16 @@ class SC2DataLoader:
                     build_time = float(child.attrib.get('time', 0.0))
                 elif child.tag == 'BuildingRequirement':
                     requirements.append(child.text)
+                elif child.tag == 'GameStartCount':
+                    game_start_count = int(child.text)
             if name:
                 buildings.append({
                     'name': name,
                     'mineral_cost': mineral_cost,
                     'gas_cost': gas_cost,
                     'build_time': build_time,
-                    'requirements': requirements
+                    'requirements': requirements,
+                    'game_start_count': game_start_count
                 })
         return buildings
 
@@ -229,6 +239,9 @@ class SC2DataLoader:
             self._units_cache = {}
             xml_data = self._get_xml_data()
 
+            if xml_data is None:
+                return {}  # Return empty dict if no data
+
             for race_element in xml_data.findall('.//Race'):
                 race_name_element = race_element.find('Name')
                 if race_name_element is not None and race_name_element.text:
@@ -255,6 +268,9 @@ class SC2DataLoader:
             self._buildings_cache = {}
             xml_data = self._get_xml_data()
 
+            if xml_data is None:
+                return {}  # Return empty dict if no data
+
             for race_element in xml_data.findall('.//Race'):
                 race_name_element = race_element.find('Name')
                 if race_name_element is not None and race_name_element.text:
@@ -280,6 +296,9 @@ class SC2DataLoader:
         if self._research_cache is None:
             self._research_cache = {}
             xml_data = self._get_xml_data()
+
+            if xml_data is None:
+                return {}  # Return empty dict if no data
 
             for race_element in xml_data.findall('.//Race'):
                 race_name_element = race_element.find('Name')
@@ -345,6 +364,9 @@ class SC2DataLoader:
         """Get general game information from the XML."""
         xml_data = self._get_xml_data()
         info = {}
+
+        if xml_data is None:
+            return info  # Return empty dict if no data
 
         # Extract game description
         desc_element = xml_data.find('GameShortDescription')

@@ -29,8 +29,8 @@ except ImportError:
 
     PYSIDE6_AVAILABLE = False
 
-from ga_sc.SC2.version import SC2Version
-from ga_sc.SC2.race_types import RaceType
+from ga_sc.sc2.version import SC2Version
+from ga_sc.sc2.race_types import RaceType
 
 
 class BaseWidget(QWidget):

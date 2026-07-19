@@ -12,10 +12,10 @@ from multiprocessing import Pool, cpu_count
 from .population import GAPopulation
 from .chromosome import GAChromosome
 from .configuration import GAConfiguration
-from ..SC2.engine import SC2Engine
-from ..SC2.command import SC2Command, CommandType
-from ..SC2.race_manager import race_manager
-from ..SC2.race_types import RaceType
+from ..sc2.engine import SC2Engine
+from ..sc2.command import SC2Command, CommandType
+from ..sc2.race_manager import race_manager
+from ..sc2.race_types import RaceType
 
 
 @dataclass
@@ -40,11 +40,88 @@ class GAEngine:
     def __post_init__(self):
         """Initialize the engine after creation."""
         self.population = GAPopulation(self.configuration.population_size)
+        self._load_xml_data()
         self._initialize_race_specific_config()
 
+    def _load_xml_data(self):
+        """Load XML data for cost-aware command generation."""
+        try:
+            from ga_sc.data import SC2DataLoader
+            self.data_loader = SC2DataLoader()
+            self.xml_data = {
+                'units': {},
+                'buildings': {},
+                'research': {},
+                'costs': {},
+                'requirements': {}
+            }
+
+            # Load race-specific data
+            race_name = self.race_type.value
+            units_data = self.data_loader.get_units(race_name)
+            buildings_data = self.data_loader.get_buildings(race_name)
+            research_data = self.data_loader.get_research(race_name)
+
+            # Extract units for the specific race
+            units = units_data.get(race_name, [])
+            buildings = buildings_data.get(race_name, [])
+            research = research_data.get(race_name, [])
+
+            # Store data with costs and requirements
+            for unit in units:
+                unit_name = unit['name']
+                self.xml_data['units'][unit_name] = unit
+                self.xml_data['costs'][unit_name] = {
+                    'minerals': unit.get('mineral_cost', 0),
+                    'gas': unit.get('gas_cost', 0),
+                    'supply': unit.get('supply_cost', 0),
+                    'build_time': unit.get('build_time', 0)
+                }
+                if 'requirements' in unit:
+                    self.xml_data['requirements'][unit_name] = unit['requirements']
+
+            for building in buildings:
+                building_name = building['name']
+                self.xml_data['buildings'][building_name] = building
+                self.xml_data['costs'][building_name] = {
+                    'minerals': building.get('mineral_cost', 0),
+                    'gas': building.get('gas_cost', 0),
+                    'build_time': building.get('build_time', 0)
+                }
+                if 'requirements' in building:
+                    self.xml_data['requirements'][building_name] = building['requirements']
+
+            for upgrade in research:
+                upgrade_name = upgrade['name']
+                self.xml_data['research'][upgrade_name] = upgrade
+                self.xml_data['costs'][upgrade_name] = {
+                    'minerals': upgrade.get('mineral_cost', 0),
+                    'gas': upgrade.get('gas_cost', 0),
+                    'research_time': upgrade.get('research_time', 0)
+                }
+                if 'requirements' in upgrade:
+                    self.xml_data['requirements'][upgrade_name] = upgrade['requirements']
+
+            print(
+                f"[SUCCESS] Loaded XML data: {len(self.xml_data['units'])} units, {len(self.xml_data['buildings'])} buildings, {len(self.xml_data['research'])} upgrades")
+        except Exception as e:
+            print(f"[WARNING] Failed to load XML data: {e}")
+            # Initialize with empty data structure
+            self.xml_data = {
+                'units': {},
+                'buildings': {},
+                'research': {},
+                'costs': {},
+                'requirements': {}
+            }
+
     def _initialize_race_specific_config(self):
-        """Initialize race-specific configuration."""
+        """Initialize race-specific configuration with dynamic preferred units from targets and waypoints."""
         race = race_manager.get_race(self.race_type)
+
+        # Get dynamic preferred units from targets and waypoints
+        dynamic_preferred_units = self._get_dynamic_preferred_units()
+        dynamic_preferred_buildings = self._get_dynamic_preferred_buildings()
 
         # Race-specific genetic algorithm parameters
         self.race_specific_config = {
@@ -53,12 +130,12 @@ class GAEngine:
                 "crossover_rate": 0.8,  # High crossover for complex builds
                 "selection_pressure": 1.8,  # Higher selection pressure
                 "elite_size": 0.15,  # Larger elite for stable builds
-                "preferred_units": ["Zealot", "Stalker", "Adept", "Sentry"],
-                "preferred_buildings": ["Gateway", "CyberneticsCore", "RoboticsFacility"],
+                "preferred_units": dynamic_preferred_units,
+                "preferred_buildings": dynamic_preferred_buildings,
                 "tech_path_weights": {
                     "Gateway": 1.0,
-                    "CyberneticsCore": 0.9,
-                    "RoboticsFacility": 0.8,
+                    "Cybernetics Core": 0.9,
+                    "Robotics Facility": 0.8,
                     "Stargate": 0.7
                 }
             },
@@ -67,8 +144,8 @@ class GAEngine:
                 "crossover_rate": 0.75,  # Balanced crossover
                 "selection_pressure": 1.6,  # Moderate selection pressure
                 "elite_size": 0.12,  # Standard elite size
-                "preferred_units": ["Marine", "Marauder", "SiegeTank", "Medivac"],
-                "preferred_buildings": ["Barracks", "Factory", "Starport"],
+                "preferred_units": dynamic_preferred_units,
+                "preferred_buildings": dynamic_preferred_buildings,
                 "tech_path_weights": {
                     "Barracks": 1.0,
                     "Factory": 0.9,
@@ -80,22 +157,177 @@ class GAEngine:
                 "crossover_rate": 0.85,  # Very high crossover for diverse builds
                 "selection_pressure": 1.4,  # Lower selection pressure for diversity
                 "elite_size": 0.10,  # Smaller elite for more exploration
-                "preferred_units": ["Zergling", "Roach", "Hydralisk", "Mutalisk"],
-                "preferred_buildings": ["SpawningPool", "RoachWarren", "HydraliskDen"],
+                "preferred_units": dynamic_preferred_units,
+                "preferred_buildings": dynamic_preferred_buildings,
                 "tech_path_weights": {
-                    "SpawningPool": 1.0,
-                    "RoachWarren": 0.9,
-                    "HydraliskDen": 0.8,
+                    "Spawning Pool": 1.0,
+                    "Roach Warren": 0.9,
+                    "Hydralisk Den": 0.8,
                     "Spire": 0.7
                 }
             }
         }
+
+    def _get_dynamic_preferred_units(self) -> List[str]:
+        """Get preferred units dynamically from targets and waypoints."""
+        preferred_units = set()
+
+        # Add units from target
+        target_units = self._get_target_units()
+        preferred_units.update(target_units)
+
+        # Add units from waypoints
+        waypoint_units = self._get_waypoint_units()
+        preferred_units.update(waypoint_units)
+
+        # If no units found in targets/waypoints, use race-specific defaults
+        if not preferred_units:
+            preferred_units = self._get_race_default_units()
+
+        return list(preferred_units)
+
+    def _get_dynamic_preferred_buildings(self) -> List[str]:
+        """Get preferred buildings dynamically from target and waypoint prerequisites."""
+        preferred_buildings = set()
+
+        # Add building prerequisites for target units
+        target_building_prerequisites = self._get_target_building_prerequisites()
+        preferred_buildings.update(target_building_prerequisites)
+
+        # Add building prerequisites for waypoint units
+        waypoint_building_prerequisites = self._get_waypoint_building_prerequisites()
+        preferred_buildings.update(waypoint_building_prerequisites)
+
+        # Add upgrade prerequisites
+        upgrade_prerequisites = self._get_upgrade_prerequisites()
+        preferred_buildings.update(upgrade_prerequisites)
+
+        # If no buildings found, use race-specific defaults
+        if not preferred_buildings:
+            preferred_buildings = self._get_race_default_buildings()
+
+        return list(preferred_buildings)
+
+    def _get_waypoint_units(self) -> List[str]:
+        """Get units from waypoints."""
+        if not self.sc2_engine.target or not self.sc2_engine.target.waypoints:
+            return []
+
+        waypoint_units = set()
+        for waypoint in self.sc2_engine.target.waypoints:
+            if hasattr(waypoint, 'units') and waypoint.units:
+                waypoint_units.update(waypoint.units.keys())
+            elif isinstance(waypoint, dict) and 'units' in waypoint:
+                waypoint_units.update(waypoint['units'].keys())
+
+        return list(waypoint_units)
+
+    def _get_waypoint_building_prerequisites(self) -> List[str]:
+        """Get building prerequisites needed for waypoint units using XML data."""
+        waypoint_units = self._get_waypoint_units()
+        prerequisites = []
+
+        # Get unit prerequisites from XML data
+        for unit in waypoint_units:
+            unit_requirements = self.xml_data['requirements'].get(unit, [])
+            if unit_requirements:
+                prerequisites.extend(unit_requirements)
+            else:
+                # Fallback to hardcoded requirements if not found in XML
+                fallback_requirements = self._get_fallback_unit_requirements(
+                    unit)
+                prerequisites.extend(fallback_requirements)
+
+        # Add gas-producing buildings if waypoint units require gas
+        gas_units = self._get_gas_requiring_units()
+        if any(unit in waypoint_units for unit in gas_units):
+            gas_building = self._get_gas_building_for_race()
+            if gas_building:
+                prerequisites.append(gas_building)
+
+        return list(set(prerequisites))  # Remove duplicates
+
+    def _get_fallback_unit_requirements(self, unit: str) -> List[str]:
+        """Get fallback unit requirements when XML data is not available."""
+        fallback_requirements = {
+            "Dark Templar": ["Gateway", "Cybernetics Core", "Templar Archives"],
+            "Zealot": ["Gateway"],
+            "Stalker": ["Gateway", "Cybernetics Core"],
+            "Adept": ["Gateway", "Cybernetics Core"],
+            "Sentry": ["Gateway", "Cybernetics Core"],
+            "Marine": ["Barracks"],
+            "Marauder": ["Barracks", "Tech Lab"],
+            "Zergling": ["Spawning Pool"],
+            "Roach": ["Spawning Pool", "Roach Warren"]
+        }
+        return fallback_requirements.get(unit, [])
+
+    def _get_gas_requiring_units(self) -> List[str]:
+        """Get list of units that require gas, using XML data when available."""
+        gas_units = []
+
+        # Check XML data for units that require gas
+        for unit_name, unit_data in self.xml_data['units'].items():
+            gas_cost = unit_data.get('gas_cost', 0)
+            if gas_cost > 0:
+                gas_units.append(unit_name)
+
+        # Fallback to hardcoded list if no XML data
+        if not gas_units:
+            gas_units = ["Dark Templar", "Stalker",
+                         "Adept", "Sentry", "Marauder", "Roach"]
+
+        return gas_units
+
+    def _get_gas_building_for_race(self) -> str:
+        """Get the gas-producing building for the current race."""
+        if self.race_type == RaceType.PROTOSS:
+            return "Assimilator"
+        elif self.race_type == RaceType.TERRAN:
+            return "Refinery"
+        elif self.race_type == RaceType.ZERG:
+            return "Extractor"
+        else:
+            return "Assimilator"  # Default to Protoss
+
+    def _get_race_default_units(self) -> List[str]:
+        """Get race-specific default units when no targets/waypoints are specified."""
+        if self.race_type == RaceType.PROTOSS:
+            return ["Zealot", "Stalker", "Adept", "Sentry"]
+        elif self.race_type == RaceType.TERRAN:
+            return ["Marine", "Marauder", "Siege Tank", "Medivac"]
+        elif self.race_type == RaceType.ZERG:
+            return ["Zergling", "Roach", "Hydralisk", "Mutalisk"]
+        else:
+            return ["Zealot", "Stalker"]
+
+    def _get_race_default_buildings(self) -> List[str]:
+        """Get race-specific default buildings when no targets/waypoints are specified."""
+        if self.race_type == RaceType.PROTOSS:
+            return ["Gateway", "Cybernetics Core", "Robotics Facility"]
+        elif self.race_type == RaceType.TERRAN:
+            return ["Barracks", "Factory", "Starport"]
+        elif self.race_type == RaceType.ZERG:
+            return ["Spawning Pool", "Roach Warren", "Hydralisk Den"]
+        else:
+            return ["Gateway", "Cybernetics Core"]
 
     def set_race(self, race_type: RaceType):
         """Set the race type and update configuration accordingly."""
         self.race_type = race_type
         self._initialize_race_specific_config()
         self._apply_race_specific_config()
+
+    def refresh_configuration(self):
+        """Refresh the race-specific configuration when targets or waypoints change."""
+        self._initialize_race_specific_config()
+        self._apply_race_specific_config()
+
+    def set_target(self, target_data: Dict[str, Any]):
+        """Set the optimization target and refresh configuration."""
+        self.sc2_engine.set_target(target_data)
+        # Refresh configuration to update preferred units/buildings based on new target
+        self.refresh_configuration()
 
     def _apply_race_specific_config(self):
         """Apply race-specific configuration to the GA."""
@@ -126,10 +358,6 @@ class GAEngine:
     def set_crossover_rate(self, rate: float):
         """Set the crossover rate."""
         self.configuration.crossover_rate = rate
-
-    def set_target(self, target_data: Dict[str, Any]):
-        """Set the optimization target."""
-        self.sc2_engine.set_target(target_data)
 
     def configure_from_settings(self, settings_data: Dict[str, Any]):
         """
@@ -198,41 +426,187 @@ class GAEngine:
             self.population.set_chromosome(i, chromosome)
 
     def _create_race_aware_chromosome(self) -> GAChromosome:
-        """Create a random chromosome with race-specific considerations."""
+        """Create a data-aware chromosome with proper build order logic."""
         chromosome = GAChromosome()
-        race_config = self.race_specific_config.get(self.race_type.value, {})
 
-        # Get race-specific preferred units and buildings
-        preferred_units = race_config.get("preferred_units", [])
-        preferred_buildings = race_config.get("preferred_buildings", [])
+        # Create a proper build order that follows prerequisites
+        build_order = self._create_proper_build_order()
 
-        # Create race-aware commands with validation
-        # Reduced command count for better quality
-        num_commands = random.randint(15, 40)
-        commands_created = 0
-        max_attempts = num_commands * 3  # Allow some retries for valid commands
-
-        for attempt in range(max_attempts):
-            if commands_created >= num_commands:
-                break
-
-            command = self._create_race_aware_command(
-                preferred_units, preferred_buildings)
-
-            # Try to validate the command (optional for initial population)
-            if random.random() < 0.3:  # 30% chance to validate
-                if self._validate_command(command):
-                    chromosome.add_command(command)
-                    commands_created += 1
-            else:
-                # Add command without validation (allows exploration)
-                chromosome.add_command(command)
-                commands_created += 1
+        for command in build_order:
+            chromosome.add_command(command)
 
         return chromosome
 
+    def _create_proper_build_order(self) -> List[Dict[str, Any]]:
+        """Create a proper build order that follows game logic and prerequisites."""
+        commands = []
+        current_time = 0.0
+
+        # Step 1: Build supply first (Pylon for Protoss)
+        if self.race_type == RaceType.PROTOSS:
+            commands.append({
+                "type": "build_building",
+                "building": "Pylon",
+                "time": current_time
+            })
+            current_time += 25.0  # Pylon build time
+
+        # Step 2: Build basic production building
+        if self.race_type == RaceType.PROTOSS:
+            commands.append({
+                "type": "build_building",
+                "building": "Gateway",
+                "time": current_time
+            })
+            current_time += 45.0  # Gateway build time
+
+        # Step 3: Build workers
+        for i in range(3):  # Build 3 workers
+            commands.append({
+                "type": "build_unit",
+                "unit": "Probe",
+                "time": current_time + i * 17.0  # Probe build time
+            })
+
+        # Step 4: Build gas if needed for target units
+        target_units = self._get_target_units()
+        gas_units = ["Dark Templar", "Stalker", "Adept", "Sentry"]
+        if any(unit in target_units for unit in gas_units):
+            commands.append({
+                "type": "build_building",
+                "building": "Assimilator",
+                "time": current_time + 50.0
+            })
+
+        # Step 5: Build tech buildings for target units
+        if "Dark Templar" in target_units:
+            commands.append({
+                "type": "build_building",
+                "building": "Cybernetics Core",
+                "time": current_time + 80.0
+            })
+            commands.append({
+                "type": "build_building",
+                "building": "Templar Archives",
+                "time": current_time + 120.0
+            })
+
+        # Step 6: Build target units
+        for unit in target_units:
+            if unit == "Dark Templar":
+                commands.append({
+                    "type": "build_unit",
+                    "unit": "Dark Templar",
+                    "time": current_time + 150.0
+                })
+            elif unit == "Zealot":
+                commands.append({
+                    "type": "build_unit",
+                    "unit": "Zealot",
+                    "time": current_time + 100.0
+                })
+
+        return commands
+
+    def _get_basic_infrastructure(self) -> List[str]:
+        """Get basic infrastructure buildings that every race needs."""
+        if self.race_type == RaceType.PROTOSS:
+            return ["Nexus", "Pylon"]
+        elif self.race_type == RaceType.TERRAN:
+            return ["Command Center", "Supply Depot"]
+        elif self.race_type == RaceType.ZERG:
+            return ["Hatchery", "Spawning Pool"]
+        else:
+            return ["Nexus", "Pylon"]
+
+    def _get_basic_buildings(self) -> List[str]:
+        """Get basic buildings for the current race."""
+        if self.race_type == RaceType.PROTOSS:
+            return ["Gateway", "Cybernetics Core"]
+        elif self.race_type == RaceType.TERRAN:
+            return ["Barracks", "Factory"]
+        elif self.race_type == RaceType.ZERG:
+            return ["Spawning Pool", "Roach Warren"]
+        else:
+            return ["Gateway", "Cybernetics Core"]
+
+    def _create_worker_commands(self, min_count: int, max_count: int) -> List[Dict[str, Any]]:
+        """Create worker production commands."""
+        commands = []
+        count = random.randint(min_count, max_count)
+
+        worker_name = "Probe" if self.race_type == RaceType.PROTOSS else "SCV" if self.race_type == RaceType.TERRAN else "Drone"
+
+        for i in range(count):
+            commands.append({
+                "type": "build_unit",
+                "unit": worker_name,
+                # Spread out over time
+                "time": random.uniform(60 + i * 20, 120 + i * 20)
+            })
+
+        return commands
+
+    def _create_unit_commands(self, min_count: int, max_count: int) -> List[Dict[str, Any]]:
+        """Create unit production commands using dynamic preferred units."""
+        commands = []
+        count = random.randint(min_count, max_count)
+
+        # Get dynamic preferred units from configuration
+        race_config = self.race_specific_config.get(self.race_type.value, {})
+        preferred_units = race_config.get("preferred_units", [])
+
+        # Fallback to race-specific defaults if no preferred units
+        if not preferred_units:
+            preferred_units = self._get_race_default_units()
+
+        for i in range(count):
+            unit = random.choice(preferred_units)
+            commands.append({
+                "type": "build_unit",
+                "unit": unit,
+                # Later in the game
+                "time": random.uniform(120 + i * 30, 240 + i * 30)
+            })
+
+        return commands
+
+    def _create_upgrade_commands(self, min_count: int, max_count: int) -> List[Dict[str, Any]]:
+        """Create upgrade research commands using dynamic upgrades from XML data."""
+        commands = []
+        count = random.randint(min_count, max_count)
+
+        # Get available upgrades from XML data
+        available_upgrades = list(self.xml_data['research'].keys())
+
+        # Fallback to race-specific defaults if no upgrades in XML data
+        if not available_upgrades:
+            available_upgrades = self._get_race_default_upgrades()
+
+        for i in range(count):
+            upgrade = random.choice(available_upgrades)
+            commands.append({
+                "type": "research_upgrade",
+                "upgrade": upgrade,
+                # Later in the game
+                "time": random.uniform(180 + i * 60, 300 + i * 60)
+            })
+
+        return commands
+
+    def _get_race_default_upgrades(self) -> List[str]:
+        """Get race-specific default upgrades when no XML data is available."""
+        if self.race_type == RaceType.PROTOSS:
+            return ["Ground Weapons 1", "Ground Armor 1", "Shields 1"]
+        elif self.race_type == RaceType.TERRAN:
+            return ["Ground Weapons 1", "Ground Armor 1", "Stimpack"]
+        elif self.race_type == RaceType.ZERG:
+            return ["Melee Weapons 1", "Ground Armor 1", "Metabolic Boost"]
+        else:
+            return ["Ground Weapons 1", "Ground Armor 1"]
+
     def _create_race_aware_command(self, preferred_units: List[str], preferred_buildings: List[str]) -> Dict[str, Any]:
-        """Create a random command with race-specific preferences."""
+        """Create a data-aware command with cost and requirement checking."""
         # Weight command types to favor buildings early, then units, then upgrades
         command_weights = {
             "build_building": 0.5,  # 50% chance for buildings (prerequisites)
@@ -245,62 +619,117 @@ class GAEngine:
             weights=list(command_weights.values())
         )[0]
 
-        race = race_manager.get_race(self.race_type)
-        race_config = self.race_specific_config.get(self.race_type.value, {})
-
         if command_type == "build_unit":
-            # Prioritize target units if available
-            target_units = self._get_target_units()
-            if target_units and random.random() < 0.4:  # 40% chance to prioritize target units
-                unit = random.choice(target_units)
-            elif preferred_units and random.random() < 0.7:  # 70% chance to use preferred units
-                unit = random.choice(preferred_units)
-            else:
-                # Fall back to all available units
-                all_units = list(race.get_units().keys())
-                unit = random.choice(all_units) if all_units else "Probe"
-
-            return {
-                "type": command_type,
-                "unit": unit,
-                "time": random.uniform(0, 300)
-            }
+            return self._create_data_aware_unit_command(preferred_units)
         elif command_type == "build_building":
-            # Prioritize target building prerequisites and upgrade prerequisites
-            target_buildings = self._get_target_building_prerequisites()
-            upgrade_buildings = self._get_upgrade_prerequisites()
-            all_priority_buildings = target_buildings + upgrade_buildings
-
-            # 40% chance to prioritize target/upgrade buildings
-            if all_priority_buildings and random.random() < 0.4:
-                building = random.choice(all_priority_buildings)
-            elif preferred_buildings and random.random() < 0.8:  # 80% chance to use preferred buildings
-                building = random.choice(preferred_buildings)
-            else:
-                # Fall back to all available buildings
-                all_buildings = list(race.get_buildings().keys())
-                building = random.choice(
-                    all_buildings) if all_buildings else "Pylon"
-
-            return {
-                "type": command_type,
-                "building": building,
-                "time": random.uniform(0, 300)
-            }
+            return self._create_data_aware_building_command(preferred_buildings)
         else:  # research_upgrade
-            # Use race-specific upgrades with validation
-            valid_upgrades = self._get_valid_upgrades_for_race()
-            if valid_upgrades:
-                upgrade = random.choice(valid_upgrades)
-            else:
-                # Fallback to basic upgrades that are more likely to be valid
-                upgrade = "GroundWeapons1" if self.race_type == RaceType.PROTOSS else "GroundWeapons1"
+            return self._create_data_aware_upgrade_command()
 
-            return {
-                "type": command_type,
-                "upgrade": upgrade,
-                "time": random.uniform(0, 300)
-            }
+    def _create_data_aware_unit_command(self, preferred_units: List[str]) -> Dict[str, Any]:
+        """Create a unit command with cost and requirement awareness."""
+        # Get available units from XML data
+        available_units = list(self.xml_data['units'].keys())
+        if not available_units:
+            return {"type": "build_unit", "unit": "Probe", "time": random.uniform(0, 300)}
+
+        # Prioritize target units if available
+        target_units = self._get_target_units()
+        if target_units and random.random() < 0.6:  # 60% chance to prioritize target units
+            candidate_units = [u for u in target_units if u in available_units]
+            if candidate_units:
+                unit = random.choice(candidate_units)
+            else:
+                unit = random.choice(available_units)
+        elif preferred_units and random.random() < 0.7:  # 70% chance to use preferred units
+            candidate_units = [
+                u for u in preferred_units if u in available_units]
+            if candidate_units:
+                unit = random.choice(candidate_units)
+            else:
+                unit = random.choice(available_units)
+        else:
+            # Prefer cheaper units early in the game
+            if random.random() < 0.8:  # 80% chance for cheaper units
+                cheap_units = [u for u in available_units if self.xml_data['costs'].get(
+                    u, {}).get('minerals', 999) <= 150]
+                if cheap_units:
+                    unit = random.choice(cheap_units)
+                else:
+                    unit = random.choice(available_units)
+            else:
+                unit = random.choice(available_units)
+
+        return {
+            "type": "build_unit",
+            "unit": unit,
+            "time": random.uniform(0, 300)
+        }
+
+    def _create_data_aware_building_command(self, preferred_buildings: List[str]) -> Dict[str, Any]:
+        """Create a building command with cost and requirement awareness."""
+        # Get available buildings from XML data
+        available_buildings = list(self.xml_data['buildings'].keys())
+        if not available_buildings:
+            return {"type": "build_building", "building": "Pylon", "time": random.uniform(0, 300)}
+
+        # Prioritize target building prerequisites and upgrade prerequisites
+        target_buildings = self._get_target_building_prerequisites()
+        upgrade_buildings = self._get_upgrade_prerequisites()
+        all_priority_buildings = [
+            b for b in target_buildings + upgrade_buildings if b in available_buildings]
+
+        # 50% chance to prioritize target/upgrade buildings
+        if all_priority_buildings and random.random() < 0.5:
+            building = random.choice(all_priority_buildings)
+        elif preferred_buildings and random.random() < 0.8:  # 80% chance to use preferred buildings
+            candidate_buildings = [
+                b for b in preferred_buildings if b in available_buildings]
+            if candidate_buildings:
+                building = random.choice(candidate_buildings)
+            else:
+                building = random.choice(available_buildings)
+        else:
+            # Prefer cheaper buildings early in the game
+            if random.random() < 0.8:  # 80% chance for cheaper buildings
+                cheap_buildings = [b for b in available_buildings if self.xml_data['costs'].get(
+                    b, {}).get('minerals', 999) <= 200]
+                if cheap_buildings:
+                    building = random.choice(cheap_buildings)
+                else:
+                    building = random.choice(available_buildings)
+            else:
+                building = random.choice(available_buildings)
+
+        return {
+            "type": "build_building",
+            "building": building,
+            "time": random.uniform(0, 300)
+        }
+
+    def _create_data_aware_upgrade_command(self) -> Dict[str, Any]:
+        """Create an upgrade command with cost and requirement awareness."""
+        # Get available upgrades from XML data
+        available_upgrades = list(self.xml_data['research'].keys())
+        if not available_upgrades:
+            return {"type": "research_upgrade", "upgrade": "Ground Weapons 1", "time": random.uniform(0, 300)}
+
+        # Prefer cheaper upgrades early in the game
+        if random.random() < 0.8:  # 80% chance for cheaper upgrades
+            cheap_upgrades = [u for u in available_upgrades if self.xml_data['costs'].get(
+                u, {}).get('minerals', 999) <= 150]
+            if cheap_upgrades:
+                upgrade = random.choice(cheap_upgrades)
+            else:
+                upgrade = random.choice(available_upgrades)
+        else:
+            upgrade = random.choice(available_upgrades)
+
+        return {
+            "type": "research_upgrade",
+            "upgrade": upgrade,
+            "time": random.uniform(0, 300)
+        }
 
     def _get_target_units(self) -> List[str]:
         """Get target units from the SC2 engine target."""
@@ -315,108 +744,125 @@ class GAEngine:
         return target_units
 
     def _get_target_building_prerequisites(self) -> List[str]:
-        """Get building prerequisites needed for target units."""
+        """Get building prerequisites needed for target units using XML data."""
         target_units = self._get_target_units()
         prerequisites = []
 
-        # Add common prerequisites for target units
+        # Get unit prerequisites from XML data
         for unit in target_units:
-            if unit == "DarkTemplar":
-                prerequisites.extend(
-                    ["Gateway", "CyberneticsCore", "DarkShrine"])
-            elif unit == "Zealot":
-                prerequisites.extend(["Gateway"])
-            elif unit == "Stalker":
-                prerequisites.extend(["Gateway", "CyberneticsCore"])
-            elif unit == "Adept":
-                prerequisites.extend(["Gateway", "CyberneticsCore"])
-            elif unit == "Sentry":
-                prerequisites.extend(["Gateway", "CyberneticsCore"])
-            elif unit == "Marine":
-                prerequisites.extend(["Barracks"])
-            elif unit == "Marauder":
-                prerequisites.extend(["Barracks", "TechLab"])
-            elif unit == "Zergling":
-                prerequisites.extend(["SpawningPool"])
-            elif unit == "Roach":
-                prerequisites.extend(["SpawningPool", "RoachWarren"])
+            unit_requirements = self.xml_data['requirements'].get(unit, [])
+            if unit_requirements:
+                prerequisites.extend(unit_requirements)
+            else:
+                # Fallback to hardcoded requirements if not found in XML
+                fallback_requirements = self._get_fallback_unit_requirements(
+                    unit)
+                prerequisites.extend(fallback_requirements)
 
         # Add gas-producing buildings if target units require gas
-        gas_units = ["DarkTemplar", "Stalker",
-                     "Adept", "Sentry", "Marauder", "Roach"]
+        gas_units = self._get_gas_requiring_units()
         if any(unit in target_units for unit in gas_units):
-            if self.race_type == RaceType.PROTOSS:
-                prerequisites.append("Assimilator")
-            elif self.race_type == RaceType.TERRAN:
-                prerequisites.append("Refinery")
-            elif self.race_type == RaceType.ZERG:
-                prerequisites.append("Extractor")
+            gas_building = self._get_gas_building_for_race()
+            if gas_building:
+                prerequisites.append(gas_building)
 
         return list(set(prerequisites))  # Remove duplicates
 
     def _get_upgrade_prerequisites(self) -> List[str]:
-        """Get building prerequisites needed for upgrades."""
+        """Get building prerequisites needed for upgrades using XML data."""
         prerequisites = []
 
-        # Add common upgrade prerequisites
-        if self.race_type == RaceType.PROTOSS:
-            prerequisites.extend(
-                ["Forge", "CyberneticsCore", "TwilightCouncil"])
-        elif self.race_type == RaceType.TERRAN:
-            prerequisites.extend(["EngineeringBay", "Armory", "TechLab"])
-        elif self.race_type == RaceType.ZERG:
-            prerequisites.extend(
-                ["EvolutionChamber", "Spire", "UltraliskCavern"])
+        # Get upgrade prerequisites from XML data
+        for upgrade_name, upgrade_data in self.xml_data['research'].items():
+            upgrade_requirements = upgrade_data.get('requirements', [])
+            if upgrade_requirements:
+                prerequisites.extend(upgrade_requirements)
 
-        return prerequisites
+        # Fallback to race-specific defaults if no XML data
+        if not prerequisites:
+            if self.race_type == RaceType.PROTOSS:
+                prerequisites.extend(
+                    ["Forge", "Cybernetics Core", "Twilight Council"])
+            elif self.race_type == RaceType.TERRAN:
+                prerequisites.extend(["Engineering Bay", "Armory", "Tech Lab"])
+            elif self.race_type == RaceType.ZERG:
+                prerequisites.extend(
+                    ["Evolution Chamber", "Spire", "Ultralisk Cavern"])
+
+        return list(set(prerequisites))  # Remove duplicates
 
     def _get_valid_upgrades_for_race(self) -> List[str]:
         """Get valid upgrades for the current race."""
         if self.race_type == RaceType.PROTOSS:
-            return ["GroundWeapons1", "GroundArmor1", "Shields1"]
+            return ["Ground Weapons 1", "Ground Armor 1", "Shields 1"]
         elif self.race_type == RaceType.TERRAN:
-            return ["GroundWeapons1", "GroundArmor1", "Stimpack"]
+            return ["Ground Weapons 1", "Ground Armor 1", "Stimpack"]
         elif self.race_type == RaceType.ZERG:
-            return ["MeleeWeapons1", "GroundArmor1", "MetabolicBoost"]
+            return ["Melee Weapons 1", "Ground Armor 1", "Metabolic Boost"]
         else:
-            return ["GroundWeapons1", "GroundArmor1"]
+            return ["Ground Weapons 1", "Ground Armor 1"]
 
     def _validate_command(self, command: Dict[str, Any]) -> bool:
         """Validate if a command can be executed given the current state."""
-        try:
-            # Create a temporary state to test the command
-            temp_state = self.sc2_engine.current_state.copy(
-            ) if self.sc2_engine.current_state else None
-            if not temp_state:
-                return False
-
-            # Create SC2Command from the gene
-            if command["type"] == "build_unit":
-                sc2_command = SC2Command(
-                    command_type=CommandType.BUILD_UNIT,
-                    time=command["time"],
-                    data={"unit_name": command["unit"]}
-                )
-            elif command["type"] == "build_building":
-                sc2_command = SC2Command(
-                    command_type=CommandType.BUILD_BUILDING,
-                    time=command["time"],
-                    data={"building_name": command["building"]}
-                )
-            elif command["type"] == "research_upgrade":
-                sc2_command = SC2Command(
-                    command_type=CommandType.RESEARCH_UPGRADE,
-                    time=command["time"],
-                    data={"upgrade_name": command["upgrade"]}
-                )
-            else:
-                return False
-
-            # Test if the command can be executed
-            return sc2_command.execute(temp_state)
-
-        except Exception:
+        # Create a temporary state to test the command
+        temp_state = self.sc2_engine.current_state.copy(
+        ) if self.sc2_engine.current_state else None
+        if not temp_state:
             return False
+
+        # Basic data validation using XML data
+        if not self._validate_command_data(command):
+            return False
+
+        # Create SC2Command from the gene
+        if command["type"] == "build_unit":
+            sc2_command = SC2Command(
+                command_type=CommandType.BUILD_UNIT,
+                time=command["time"],
+                data={"unit_name": command["unit"]}
+            )
+        elif command["type"] == "build_building":
+            sc2_command = SC2Command(
+                command_type=CommandType.BUILD_BUILDING,
+                time=command["time"],
+                data={"building_name": command["building"]}
+            )
+        elif command["type"] == "research_upgrade":
+            sc2_command = SC2Command(
+                command_type=CommandType.RESEARCH_UPGRADE,
+                time=command["time"],
+                data={"upgrade_name": command["upgrade"]}
+            )
+        else:
+            return False
+
+        # Test if the command can be executed
+        return sc2_command.execute(temp_state)
+
+    def _validate_command_data(self, command: Dict[str, Any]) -> bool:
+        """Validate command data using XML information."""
+        if command["type"] == "build_unit":
+            unit_name = command["unit"]
+            if unit_name not in self.xml_data['units']:
+                return False
+            # Check if unit exists in XML data
+            return True
+
+        elif command["type"] == "build_building":
+            building_name = command["building"]
+            if building_name not in self.xml_data['buildings']:
+                return False
+            # Check if building exists in XML data
+            return True
+
+        elif command["type"] == "research_upgrade":
+            upgrade_name = command["upgrade"]
+            if upgrade_name not in self.xml_data['research']:
+                return False
+            # Check if upgrade exists in XML data
+            return True
+
+        return False
 
     def _create_random_chromosome(self) -> GAChromosome:
         """Create a random chromosome (legacy method)."""
@@ -432,30 +878,31 @@ class GAEngine:
 
     def evaluate_fitness(self, chromosome: GAChromosome) -> float:
         """Evaluate the fitness of a chromosome with race-specific considerations."""
-        try:
-            # Clear previous commands
-            self.sc2_engine.clear_commands()
+        # Clear previous commands
+        self.sc2_engine.clear_commands()
 
-            # Convert chromosome to commands
-            commands = self._chromosome_to_commands(chromosome)
+        # Convert chromosome to commands
+        commands = self._chromosome_to_commands(chromosome)
 
-            # Add commands to engine
-            for command in commands:
-                self.sc2_engine.add_command(command)
+        # Add commands to engine
+        for command in commands:
+            self.sc2_engine.add_command(command)
 
-            # Execute commands and get results
-            results = self.sc2_engine.execute_commands()
-            base_fitness = results.get("fitness", 0.0)
+        # Execute commands and get results
+        results = self.sc2_engine.execute_commands()
+        base_fitness = results.get("fitness", 0.0)
 
-            # Apply race-specific fitness modifiers
-            race_fitness = self._apply_race_specific_fitness(
-                base_fitness, chromosome, results)
+        # Debug output
+        print(f"DEBUG: Chromosome has {len(commands)} commands")
+        print(f"DEBUG: SC2 engine results: {results}")
+        print(f"DEBUG: Base fitness: {base_fitness}")
 
-            return race_fitness
+        # Apply race-specific fitness modifiers
+        race_fitness = self._apply_race_specific_fitness(
+            base_fitness, chromosome, results)
 
-        except Exception as e:
-            print(f"Error evaluating fitness: {e}")
-            return 0.0
+        print(f"DEBUG: Final fitness: {race_fitness}")
+        return race_fitness
 
     def _apply_race_specific_fitness(self, base_fitness: float, chromosome: GAChromosome, results: Dict[str, Any] = None) -> float:
         """Apply race-specific fitness modifiers."""
@@ -588,12 +1035,17 @@ class GAEngine:
         if not self.population:
             return
 
+        print("  Evaluating population in parallel...")
         # Evaluate all chromosomes in parallel
         self._evaluate_population_parallel()
+        print("  Population evaluation completed")
 
+        print("  Sorting population by fitness...")
         # Sort population by fitness
         self.population.sort_by_fitness()
+        print("  Population sorted")
 
+        print("  Creating new population...")
         # Create new population through selection, crossover, and mutation
         new_population = GAPopulation(self.configuration.population_size)
 
@@ -628,14 +1080,18 @@ class GAEngine:
 
         self.population = new_population
         self.current_generation += 1
+        print("  New population created")
 
     def _evaluate_population_parallel(self):
         """Evaluate the entire population in parallel for better performance."""
+        print("    Starting parallel evaluation...")
         chromosomes = []
         for i in range(self.configuration.population_size):
             chromosome = self.population.get_chromosome(i)
             chromosomes.append((i, chromosome))
 
+        print(
+            f"    Submitting {len(chromosomes)} chromosomes for evaluation...")
         # Use ThreadPoolExecutor for parallel evaluation
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(cpu_count(), 8)) as executor:
             # Submit all fitness evaluations
@@ -644,21 +1100,25 @@ class GAEngine:
                 for idx, chrom in chromosomes
             }
 
+            print("    Collecting evaluation results...")
             # Collect results
+            completed = 0
             for future in concurrent.futures.as_completed(future_to_chromosome):
                 idx, chromosome = future_to_chromosome[future]
-                try:
-                    fitness = future.result()
-                    chromosome.set_fitness(fitness)
+                fitness = future.result()
+                chromosome.set_fitness(fitness)
 
-                    # Update best chromosome
-                    if fitness > self.best_fitness:
-                        self.best_fitness = fitness
-                        self.best_chromosome = chromosome.copy()
+                # Update best chromosome
+                if fitness > self.best_fitness:
+                    self.best_fitness = fitness
+                    self.best_chromosome = chromosome.copy()
 
-                except Exception as e:
-                    print(f"Error evaluating chromosome {idx}: {e}")
-                    chromosome.set_fitness(0.0)
+                completed += 1
+                if completed % 10 == 0:
+                    print(
+                        f"      Completed {completed}/{len(chromosomes)} evaluations")
+
+        print("    Parallel evaluation completed")
 
     def _evaluate_single_chromosome(self, chromosome: GAChromosome) -> float:
         """Evaluate a single chromosome's fitness."""
@@ -967,13 +1427,18 @@ class GAEngine:
     def optimize(self) -> Dict[str, Any]:
         """Run the complete optimization process."""
         start_time = time.time()
+        print("Starting optimization...")
 
         # Initialize population
+        print("Initializing population...")
         self.initialize_population()
+        print("Population initialized")
 
         # Run generations
         for generation in range(self.configuration.generations):
+            print(f"Running generation {generation}...")
             self.run_generation()
+            print(f"Generation {generation} completed")
 
             # Optimize memory usage every 50 generations
             if generation % 50 == 0 and generation > 0:
@@ -985,6 +1450,7 @@ class GAEngine:
                     f"Generation {generation}: Best fitness = {self.best_fitness:.2f}")
 
         end_time = time.time()
+        print("Optimization completed")
 
         return {
             "best_fitness": self.best_fitness,

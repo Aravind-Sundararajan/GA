@@ -15,8 +15,8 @@ def test_waypoint_widget_basic():
 
     try:
         print("DEBUG: Importing modules...")
-        from ga_sc.SC2.version import SC2Version
-        from ga_sc.widgets.waypoints_widget import WaypointsWidget
+        from ga_sc.sc2.version import SC2Version
+        from ga_sc.ui.waypoints_widget import WaypointsWidget
         print("✓ Imports successful")
 
         print("DEBUG: Creating QApplication...")
@@ -57,8 +57,8 @@ def test_waypoint_widget_show():
 
     try:
         print("DEBUG: Importing modules...")
-        from ga_sc.SC2.version import SC2Version
-        from ga_sc.widgets.waypoints_widget import WaypointsWidget
+        from ga_sc.sc2.version import SC2Version
+        from ga_sc.ui.waypoints_widget import WaypointsWidget
         print("✓ Imports successful")
 
         print("DEBUG: Creating QApplication...")
@@ -103,8 +103,8 @@ def test_waypoint_widget_short_event_loop():
 
     try:
         print("DEBUG: Importing modules...")
-        from ga_sc.SC2.version import SC2Version
-        from ga_sc.widgets.waypoints_widget import WaypointsWidget
+        from ga_sc.sc2.version import SC2Version
+        from ga_sc.ui.waypoints_widget import WaypointsWidget
         print("✓ Imports successful")
 
         print("DEBUG: Creating QApplication...")
@@ -152,8 +152,8 @@ def test_waypoint_widget_without_delegates():
 
     try:
         print("DEBUG: Importing modules...")
-        from ga_sc.SC2.version import SC2Version
-        from ga_sc.widgets.waypoints_widget import WaypointsWidget
+        from ga_sc.sc2.version import SC2Version
+        from ga_sc.ui.waypoints_widget import WaypointsWidget
         print("✓ Imports successful")
 
         print("DEBUG: Creating QApplication...")

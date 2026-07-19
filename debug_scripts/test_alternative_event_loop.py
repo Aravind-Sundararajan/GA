@@ -15,8 +15,8 @@ def test_process_events_approach():
 
     try:
         print("DEBUG: Importing modules...")
-        from ga_sc.SC2.version import SC2Version
-        from ga_sc.widgets.waypoints_widget import WaypointsWidget
+        from ga_sc.sc2.version import SC2Version
+        from ga_sc.ui.waypoints_widget import WaypointsWidget
         print("✓ Imports successful")
 
         print("DEBUG: Creating QApplication...")
@@ -61,8 +61,8 @@ def test_event_loop_approach():
 
     try:
         print("DEBUG: Importing modules...")
-        from ga_sc.SC2.version import SC2Version
-        from ga_sc.widgets.waypoints_widget import WaypointsWidget
+        from ga_sc.sc2.version import SC2Version
+        from ga_sc.ui.waypoints_widget import WaypointsWidget
         print("✓ Imports successful")
 
         print("DEBUG: Creating QApplication...")
@@ -111,8 +111,8 @@ def test_no_show_approach():
 
     try:
         print("DEBUG: Importing modules...")
-        from ga_sc.SC2.version import SC2Version
-        from ga_sc.widgets.waypoints_widget import WaypointsWidget
+        from ga_sc.sc2.version import SC2Version
+        from ga_sc.ui.waypoints_widget import WaypointsWidget
         print("✓ Imports successful")
 
         print("DEBUG: Creating QApplication...")

@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QApplication
 from PySide6.QtCore import QTimer
 
 try:
-    from ga_sc.SC2.version import SC2Version
+    from ga_sc.sc2.version import SC2Version
     from ga_sc.child_window import ChildWindow
 
     print("✓ Imports successful")

@@ -15,8 +15,8 @@ from matplotlib.axes import Axes
 import numpy as np
 
 from ga_sc.ui.base_widget import BaseWidget
-from ga_sc.SC2.engine import SC2Engine
-from ga_sc.SC2.command import SC2Command, CommandType
+from ga_sc.sc2.engine import SC2Engine
+from ga_sc.sc2.command import SC2Command, CommandType
 
 
 class BuildOrderComparisonWidget(BaseWidget):

@@ -3,7 +3,7 @@
 Test script for waypoint management functionality.
 """
 
-from ga_sc.SC2.waypoint import SC2Waypoint
+from ga_sc.sc2.waypoint import SC2Waypoint
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'ga_sc'))

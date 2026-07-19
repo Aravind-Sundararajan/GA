@@ -1,0 +1,50 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <qresource prefix="/images">
+        <!-- Race Icons -->
+        <file>P.gif</file>
+        <file>Protoss.png</file>
+        <file>protoss_icon.jpg</file>
+        <file>sc2_icon_protoss_16.png</file>
+        
+        <file>T.gif</file>
+        <file>Terran.png</file>
+        <file>terran_icon.jpg</file>
+        <file>sc2_icon_terran_16.png</file>
+        
+        <file>Z.gif</file>
+        <file>Zerg.png</file>
+        <file>zerg_icon.jpg</file>
+        <file>sc2_icon_zerg_16.png</file>
+        
+        <!-- Application Icons -->
+        <file>SC2Fusion.png</file>
+        <file>SC2FusionF16.png</file>
+        <file>SC2FusionF32.png</file>
+        <file>SC2FusionF64.png</file>
+        <file>SC2FusionSmall.png</file>
+        <file>sf.ico</file>
+        
+        <!-- UI Icons -->
+        <file>copy.xpm</file>
+        <file>cut.xpm</file>
+        <file>gantt.xpm</file>
+        <file>help.xpm</file>
+        <file>new.xpm</file>
+        <file>open.xpm</file>
+        <file>paste.xpm</file>
+        <file>preview.xpm</file>
+        <file>print.xpm</file>
+        <file>save.xpm</file>
+        
+        <!-- Additional Icons -->
+        <file>Protoss.xpm</file>
+        <file>SC2Fusion.xpm</file>
+        <file>SC2FusionF32.xpm</file>
+        <file>SF16.xpm</file>
+        <file>SF32.xpm</file>
+        <file>Terran.xpm</file>
+        <file>Z.xpm</file>
+        <file>Zerg.xpm</file>
+    </qresource>
+</RCC> 
